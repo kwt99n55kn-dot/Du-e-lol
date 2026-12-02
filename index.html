@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#e9c18d">
+<title>PROJECT: DUNE — Physics Arcade</title>
+<style>
+:root{--ink:#402b20;--sand:#f6dfb9;--rust:#a65e36;--gold:#e5ad4e;--panel:rgba(255,244,222,.94)}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#e9c18d;color:var(--ink);font-family:ui-rounded,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block}
+#topbar{position:fixed;top:calc(env(safe-area-inset-top) + 10px);left:0;right:0;padding:0 18px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;z-index:2}
+.hudblock{min-width:76px}.hudblock.right{text-align:right}.eyebrow{font-size:10px;font-weight:900;letter-spacing:2.5px;opacity:.63}.number{font-size:clamp(24px,6vw,34px);line-height:1.05;font-weight:1000;font-variant-numeric:tabular-nums;text-shadow:0 2px 0 #fff7}
+#combo{position:fixed;top:calc(env(safe-area-inset-top) + 72px);width:100%;text-align:center;font-size:13px;font-weight:1000;letter-spacing:2px;color:#fff4d6;text-shadow:0 2px 5px #78472c;pointer-events:none;z-index:2}
+#pauseBtn{pointer-events:auto;border:1px solid #6d4a2d55;background:#fff0d2b8;color:var(--ink);width:43px;height:43px;border-radius:15px;font-size:18px;font-weight:900}
+#bottomHint{position:fixed;bottom:calc(env(safe-area-inset-bottom) + 17px);left:0;right:0;text-align:center;color:#fff3dc;text-shadow:0 2px 5px #68472e;font-size:11px;letter-spacing:1.5px;font-weight:900;pointer-events:none;z-index:2}
+#overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;padding-top:calc(env(safe-area-inset-top) + 20px);padding-bottom:calc(env(safe-area-inset-bottom) + 20px);background:linear-gradient(180deg,rgba(65,42,26,.1),rgba(65,42,26,.4));z-index:5}
+.panel{width:min(440px,100%);max-height:100%;overflow:auto;background:var(--panel);border:1px solid #fff9;border-radius:29px;padding:25px 22px 22px;box-shadow:0 22px 70px #482c243b, inset 0 1px #fff;backdrop-filter:blur(14px);text-align:center}
+.logo{font-size:clamp(47px,13vw,68px);font-weight:1000;letter-spacing:9px;line-height:1;margin:0 0 3px;text-indent:9px}.sub{font-size:9px;font-weight:1000;letter-spacing:4px;color:#a06a43}
+.desc{font-size:13px;line-height:1.55;color:#87664a;margin:15px auto 18px;max-width:310px}
+.btn{display:block;width:100%;border:0;border-radius:16px;padding:15px 16px;margin:9px 0;background:#754a30;color:#fff1d7;font-weight:1000;font-size:14px;letter-spacing:1.3px;box-shadow:0 4px 0 #50311f;cursor:pointer}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #50311f}
+.btn.secondary{background:#e8c99e;color:#69462c;box-shadow:0 4px 0 #c49c6c}.btn.ghost{background:transparent;color:#805638;box-shadow:none;border:1px solid #a87d5555}
+.stats{display:flex;justify-content:center;gap:26px;margin:14px 0}.stats strong{display:block;font-size:24px}.stats span{font-size:9px;letter-spacing:2px;font-weight:900;opacity:.6}
+.hidden{display:none!important}.row{display:flex;gap:9px}.row .btn{flex:1}.sectionTitle{font-size:11px;letter-spacing:2px;font-weight:1000;text-align:left;margin:18px 0 8px;color:#9a704c}.item{display:flex;align-items:center;justify-content:space-between;text-align:left;padding:12px;border-radius:15px;background:#f2dfc2;margin:8px 0;gap:12px}.item strong{font-size:13px}.item small{display:block;color:#967554;font-size:10px;margin-top:3px}.item button{border:0;border-radius:11px;padding:10px 12px;background:#815338;color:#fff2dc;font-weight:900;font-size:11px;min-width:78px}.item button:disabled{opacity:.45}
+#toast{position:fixed;top:27%;left:0;right:0;text-align:center;color:#fff3d8;font-weight:1000;font-size:clamp(17px,5vw,25px);letter-spacing:2px;text-shadow:0 3px 8px #55331e;opacity:0;transition:opacity .15s;pointer-events:none;z-index:3}
+#touchLayer{position:fixed;inset:0;z-index:1;pointer-events:none}
+#touchLayer.active{pointer-events:auto}
+#soundToggle{position:absolute;right:14px;top:14px;background:#ead2ae;border:0;border-radius:12px;padding:9px 11px;color:#65452e;font-weight:900}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="topbar" class="hidden">
+ <div class="hudblock"><div class="eyebrow">SCORE</div><div class="number" id="score">0</div></div>
+ <button id="pauseBtn" aria-label="Pause">Ⅱ</button>
+ <div class="hudblock right"><div class="eyebrow">COINS</div><div class="number" id="runCoins">0</div></div>
+</div>
+<div id="combo"></div><div id="toast"></div><div id="bottomHint" class="hidden">ANTIPPEN: SPRUNG&nbsp;&nbsp; · &nbsp;&nbsp;HALTEN: BESCHLEUNIGEN</div>
+<div id="touchLayer"></div>
+<div id="overlay"><div class="panel" id="panel"></div></div>
+<script>
+(()=>{'use strict';
+const $=id=>document.getElementById(id), canvas=$('game'),ctx=canvas.getContext('2d',{alpha:false});
+const TAU=Math.PI*2, STEP=1/120;
+let W=0,H=0,D=1,cam=0,mode='menu',last=0,accum=0,hold=false,pointerAt=0,score=0,runCoins=0,combo=0,toastUntil=0,shake=0;
+const SAVE_KEY='project_dune_save_v2';
+const defaults={version:2,best:0,coins:0,skin:0,skins:[0],upgrades:{accel:0,speed:0,magnet:0},sound:true};
+let save=loadSave();
+function loadSave(){try{let v=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');if(!v||v.version!==2)return structuredClone(defaults);return {...structuredClone(defaults),...v,upgrades:{...defaults.upgrades,...(v.upgrades||{})}}}catch(e){return structuredClone(defaults)}}
+function persist(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(save))}catch(e){}}
+function resize(){D=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=Math.round(W*D);canvas.height=Math.round(H*D);ctx.setTransform(D,0,0,D,0,0)}
+addEventListener('resize',resize,{passive:true});resize();
+const skins=[{name:'DUNE PEARL',color:'#fff1d1',cost:0},{name:'EMBER',color:'#df7545',cost:80},{name:'OASIS',color:'#63a89b',cost:160},{name:'NIGHT GLASS',color:'#4c506e',cost:300},{name:'SUN GOLD',color:'#f0bd4d',cost:500}];
+const upgradeInfo={accel:{name:'ACCELERATION',desc:'Schnellerer Geschwindigkeitsaufbau',base:80},speed:{name:'TOP SPEED',desc:'Höhere maximale Geschwindigkeit',base:110},magnet:{name:'COIN PULL',desc:'Größerer Sammelradius',base:95}};
+let ball={x:0,y:0,vx:260,vy:0,r:17,angle:0,grounded:true,prevY:0,trail:[]},terrainSeed=9137,coinCache=new Map(),particles=[],dust=[],gates=[],jumpId=0,lastScoredJump=-1,worldTime=0,difficulty=0;
+function terrain(x){
+ const k=1+Math.min(.5,difficulty*.018);
+ return H*.715 + Math.sin(x*.0017+terrainSeed)*H*.045*k + Math.sin(x*.00072+2.1)*H*.052*k + Math.sin(x*.0036+1.4)*H*.012 + Math.sin(x*.00031+4)*H*.018;
+}
+function slope(x){return (terrain(x+3)-terrain(x-3))/6}
+function hash(n){let x=Math.sin(n*127.1+terrainSeed*311.7)*43758.5453;return x-Math.floor(x)}
+function coinAt(index){if(!coinCache.has(index)){let x=380+index*260+hash(index)*105;coinCache.set(index,{x,y:terrain(x)-H*(.09+hash(index+77)*.075),taken:false,phase:hash(index+12)*TAU})}return coinCache.get(index)}
+function sound(type){if(!save.sound)return;try{let AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;let a=sound.ac||(sound.ac=new AC());if(a.state==='suspended')a.resume();let o=a.createOscillator(),g=a.createGain(),now=a.currentTime;let f={jump:360,perfect:760,land:230,coin:980,crash:90,ui:480}[type]||440;o.type=type==='crash'?'sawtooth':'sine';o.frequency.setValueAtTime(f,now);o.frequency.exponentialRampToValueAtTime(Math.max(35,f*.55),now+.13);g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(type==='coin'?.09:.055,now+.012);g.gain.exponentialRampToValueAtTime(.0001,now+.18);o.connect(g);g.connect(a.destination);o.start(now);o.stop(now+.19)}catch(e){}}
+function toast(t){$('toast').textContent=t;$('toast').style.opacity=1;toastUntil=performance.now()+850}
+function setMode(m){mode=m;let playing=m==='playing';$('topbar').classList.toggle('hidden',!playing);$('bottomHint').classList.toggle('hidden',!playing);$('touchLayer').classList.toggle('active',playing);$('combo').textContent=playing&&combo>1?`LANDING COMBO  ×${combo}`:''}
+function initRun(){score=0;runCoins=0;combo=0;worldTime=0;difficulty=0;cam=0;particles=[];dust=[];coinCache.clear();gates=[];jumpId=0;lastScoredJump=-1;terrainSeed=Math.random()*10000;ball={x:0,y:terrain(0)-17,vx:250,vy:0,r:Math.max(14,Math.min(20,W*.043)),angle:0,grounded:true,prevY:0,trail:[]};$('score').textContent='0';$('runCoins').textContent='0';}
+function start(){initRun();setMode('playing');$('overlay').classList.add('hidden');sound('ui')}
+function jump(){if(mode!=='playing'||!ball.grounded)return;ball.grounded=false;ball.vy=-Math.max(590, H*.48);ball.vx+=25;jumpId++;ball.trail=[];sound('jump');toast('AIRBORNE');}
+function addBurst(x,y,color,n=9){for(let i=0;i<n;i++){let a=Math.random()*TAU,s=45+Math.random()*180;particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:.35+Math.random()*.4,max:.75,color,r:2+Math.random()*3})}}
+function land(impact,ang){let perfect=impact<390&&ang<.29,normal=impact<930&&ang<.72;if(!normal){crash();return}if(perfect){combo++;ball.vx=Math.min(maxSpeed(),ball.vx*1.075+18);addBurst(ball.x,ball.y+ball.r,'#fff0c1',15);toast(combo>1?`PERFECT  ×${combo}`:'PERFECT LANDING');sound('perfect')}else{combo=0;ball.vx*=.91;addBurst(ball.x,ball.y+ball.r,'#e7b77b',7);toast('SAFE LANDING');sound('land')}}
+function maxSpeed(){return 660+save.upgrades.speed*42}
+function crash(){if(mode!=='playing')return;hold=false;setMode('over');shake=13;addBurst(ball.x,ball.y,'#6b4530',24);sound('crash');save.coins+=runCoins;if(score>save.best)save.best=score;persist();renderGameOver()}
+function sim(dt){
+ if(mode!=='playing')return;worldTime+=dt;difficulty=Math.min(24,score*.035+worldTime*.018);
+ const acc=(hold?720+save.upgrades.accel*115:0);ball.vx+=acc*dt;
+ // Gravity along the dune gives the ball its rolling, momentum-based feel.
+ if(ball.grounded){let sl=slope(ball.x);ball.vx+=Math.sin(Math.atan(sl))*980*dt;ball.vx*=Math.pow(.997,dt*60)}
+ else{ball.vx*=Math.pow(.999,dt*60);ball.vy+=1480*dt;if(hold)ball.vy+=440*dt;}
+ ball.vx=Math.max(150,Math.min(maxSpeed(),ball.vx));
+ ball.prevY=ball.y;ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;ball.angle+=ball.vx*dt/ball.r;
+ let gy=terrain(ball.x)-ball.r;
+ if(ball.y>=gy&&ball.vy>=0){let impact=ball.vy;if(!ball.grounded){ball.y=gy;ball.grounded=true;land(impact,Math.abs(Math.atan(slope(ball.x))))}else{ball.y=gy;ball.vy=0}}
+ else ball.grounded=false;
+ // A jump scores once when the ball rises through the horizontal score plane.
+ const line=H*.535;
+ if(!ball.grounded&&lastScoredJump!==jumpId&&ball.prevY>line&&ball.y<=line){score+=1+Math.min(4,Math.floor(combo/3));lastScoredJump=jumpId;$('score').textContent=score;toast('SCORE  +'+(1+Math.min(4,Math.floor(combo/3))))}
+ const idx0=Math.max(0,Math.floor((ball.x-500)/260)-1),idx1=Math.floor((ball.x+W+700)/260);
+ for(let i=idx0;i<=idx1;i++){let c=coinAt(i);if(!c.taken){let rad=ball.r+12+save.upgrades.magnet*5;if(Math.hypot(c.x-ball.x,c.y-ball.y)<rad){c.taken=true;runCoins++;$('runCoins').textContent=runCoins;addBurst(c.x,c.y,'#ffe29a',10);sound('coin')}}}
+ for(let i=particles.length-1;i>=0;i--){let p=particles[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=450*dt;p.life-=dt;if(p.life<=0)particles.splice(i,1)}
+ if(Math.random()<.28&&ball.grounded)dust.push({x:ball.x-ball.r,y:ball.y+ball.r,vx:-ball.vx*.12-Math.random()*30,vy:-20-Math.random()*30,life:.35,r:2+Math.random()*3});
+ for(let i=dust.length-1;i>=0;i--){let p=dust[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;if(p.life<=0)dust.splice(i,1)}
+ cam+=(ball.x-W*.28-cam)*(1-Math.exp(-5.5*dt));if(shake>0)shake*=.88;
+ $('combo').textContent=combo>1?`LANDING COMBO  ×${combo}`:'';
+}
+function draw(){
+ let sx=(Math.random()-.5)*shake,sy=(Math.random()-.5)*shake;ctx.save();ctx.translate(sx,sy);
+ let sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#e9bd85');sky.addColorStop(.52,'#f3d7ae');sky.addColorStop(1,'#f8e6c9');ctx.fillStyle=sky;ctx.fillRect(-10,-10,W+20,H+20);
+ // sun
+ ctx.fillStyle='#fff0c7';ctx.beginPath();ctx.arc(W*.77,H*.19,Math.min(W,H)*.055,0,TAU);ctx.fill();
+ // distant dune layers
+ for(let l=0;l<3;l++){ctx.beginPath();ctx.moveTo(0,H);for(let x=0;x<=W+8;x+=8){let wx=x+cam*(.12+l*.13),y=H*(.54+l*.075)+Math.sin(wx*.0015+l*1.4)*H*.035+Math.sin(wx*.00053+l)*H*.025;ctx.lineTo(x,y)}ctx.lineTo(W,H);ctx.closePath();ctx.fillStyle=['#e7bd8e','#dfad78','#d99c64'][l];ctx.fill()}
+ ctx.save();ctx.translate(-cam,0);
+ // terrain contour
+ let left=cam-100,right=cam+W+120;ctx.beginPath();ctx.moveTo(left,H+100);for(let x=left;x<=right;x+=5)ctx.lineTo(x,terrain(x));ctx.lineTo(right,H+100);ctx.closePath();let sand=ctx.createLinearGradient(0,H*.57,0,H);sand.addColorStop(0,'#d99559');sand.addColorStop(1,'#b96f43');ctx.fillStyle=sand;ctx.fill();
+ ctx.beginPath();for(let x=left;x<=right;x+=5){if(x===left)ctx.moveTo(x,terrain(x));else ctx.lineTo(x,terrain(x))}ctx.strokeStyle='#a96840';ctx.lineWidth=4;ctx.stroke();
+ // scoring plane
+ ctx.setLineDash([13,12]);ctx.strokeStyle='rgba(255,248,225,.86)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(left,H*.535);ctx.lineTo(right,H*.535);ctx.stroke();ctx.setLineDash([]);
+ // coins
+ let a=Math.max(0,Math.floor((ball.x-500)/260)-1),b=Math.floor((ball.x+W+700)/260);
+ for(let i=a;i<=b;i++){let c=coinAt(i);if(c.taken)continue;let pulse=1+Math.sin(worldTime*5+c.phase)*.08;ctx.save();ctx.translate(c.x,c.y);ctx.scale(pulse,1);ctx.fillStyle='#ffe5a0';ctx.strokeStyle='#b77937';ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,11,0,TAU);ctx.fill();ctx.stroke();ctx.strokeStyle='#d29a4c';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,5,0,TAU);ctx.stroke();ctx.restore()}
+ // dust and particles
+ for(const p of dust){ctx.globalAlpha=Math.max(0,p.life/.35);ctx.fillStyle='#f8e1bd';ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,TAU);ctx.fill()}ctx.globalAlpha=1;
+ for(const p of particles){ctx.globalAlpha=Math.max(0,p.life/p.max);ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,TAU);ctx.fill()}ctx.globalAlpha=1;
+ // ball trail
+ if(ball.trail.length){ctx.strokeStyle='rgba(255,242,210,.48)';ctx.lineWidth=3;ctx.beginPath();ball.trail.forEach((p,i)=>{if(!i)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y)});ctx.stroke()}
+ ctx.save();ctx.translate(ball.x,ball.y);ctx.rotate(ball.angle);ctx.fillStyle='rgba(77,47,27,.2)';ctx.beginPath();ctx.ellipse(4,ball.r+8,ball.r*1.12,5,0,0,TAU);ctx.fill();ctx.fillStyle=skins[save.skin].color;ctx.strokeStyle='#69472f';ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,ball.r,0,TAU);ctx.fill();ctx.stroke();ctx.fillStyle='rgba(255,255,255,.72)';ctx.beginPath();ctx.arc(-ball.r*.32,-ball.r*.34,ball.r*.2,0,TAU);ctx.fill();ctx.strokeStyle='rgba(110,75,47,.4)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-ball.r*.7,0);ctx.lineTo(ball.r*.7,0);ctx.stroke();ctx.restore();
+ ctx.restore();ctx.restore();
+ if(mode==='playing'){ball.trail.push({x:ball.x,y:ball.y});if(ball.trail.length>8)ball.trail.shift()}
+}
+function panel(html){$('panel').innerHTML=html;$('overlay').classList.remove('hidden')}
+function menu(){setMode('menu');panel(`<div class="logo">DUNE</div><div class="sub">PHYSICS ARCADE</div><p class="desc">Rolle über endlose Dünen. Lies das Gelände, kontrolliere deinen Flug und lande sauber.</p><div class="stats"><div><strong>${save.best}</strong><span>BEST SCORE</span></div><div><strong>${save.coins}</strong><span>COINS</span></div></div><button class="btn" id="play">START RUN</button><div class="row"><button class="btn secondary" id="shop">SHOP</button><button class="btn secondary" id="settings">SETTINGS</button></div><p class="desc" style="font-size:10px;margin-bottom:0">ANTIPPEN = SPRUNG · GEDRÜCKT HALTEN = BESCHLEUNIGEN</p>`);$('play').onclick=start;$('shop').onclick=shop;$('settings').onclick=settings}
+function renderGameOver(){panel(`<div class="sub">RUN COMPLETE</div><div class="logo" style="font-size:46px;letter-spacing:4px">WIPEOUT</div><p class="desc">Die Landung war zu hart. Analysiere den Hang und versuche es erneut.</p><div class="stats"><div><strong>${score}</strong><span>SCORE</span></div><div><strong>${runCoins}</strong><span>COINS</span></div><div><strong>${save.best}</strong><span>BEST</span></div></div><button class="btn" id="again">RETRY</button><button class="btn secondary" id="home">MAIN MENU</button>`);$('again').onclick=start;$('home').onclick=menu}
+function pause(){if(mode!=='playing')return;hold=false;setMode('paused');panel(`<div class="logo" style="font-size:42px">PAUSED</div><p class="desc">Dein Lauf ist angehalten.</p><button class="btn" id="resume">RESUME</button><button class="btn secondary" id="restart">RESTART</button><button class="btn ghost" id="home">MAIN MENU</button>`);$('resume').onclick=()=>{setMode('playing');$('overlay').classList.add('hidden')};$('restart').onclick=start;$('home').onclick=menu}
+function shop(){setMode('shop');let skinHTML=skins.map((s,i)=>{let own=save.skins.includes(i),selected=save.skin===i;return `<div class="item"><div><strong>${s.name}</strong><small>${own?(selected?'AUSGERÜSTET':'FREIGESCHALTET'):'BALL SKIN'}</small></div><button data-skin="${i}" ${selected?'disabled':''}>${selected?'ACTIVE':own?'SELECT':s.cost+' COINS'}</button></div>`}).join('');let upHTML=Object.entries(upgradeInfo).map(([k,v])=>{let lvl=save.upgrades[k],cost=v.base*(lvl+1);return `<div class="item"><div><strong>${v.name} · LV ${lvl}/5</strong><small>${v.desc}</small></div><button data-up="${k}" ${lvl>=5||save.coins<cost?'disabled':''}>${lvl>=5?'MAX':cost+' COINS'}</button></div>`}).join('');panel(`<div class="logo" style="font-size:42px;letter-spacing:5px">GARAGE</div><div class="stats"><div><strong>${save.coins}</strong><span>COINS</span></div></div><div class="sectionTitle">BALL SKINS</div>${skinHTML}<div class="sectionTitle">UPGRADES</div>${upHTML}<button class="btn secondary" id="back">BACK</button>`);document.querySelectorAll('[data-skin]').forEach(b=>b.onclick=()=>{let i=+b.dataset.skin;if(save.skins.includes(i))save.skin=i;else if(save.coins>=skins[i].cost){save.coins-=skins[i].cost;save.skins.push(i);save.skin=i}persist();shop()});document.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>{let k=b.dataset.up,l=save.upgrades[k],cost=upgradeInfo[k].base*(l+1);if(l<5&&save.coins>=cost){save.coins-=cost;save.upgrades[k]++;persist();shop()}});$('back').onclick=menu}
+function settings(){setMode('settings');panel(`<div class="logo" style="font-size:42px">SETTINGS</div><p class="desc">Audio und lokaler Spielstand.</p><button class="btn secondary" id="sound">${save.sound?'SOUND: ON':'SOUND: OFF'}</button><button class="btn ghost" id="reset">RESET SAVE DATA</button><button class="btn" id="back">BACK</button>`);$('sound').onclick=()=>{save.sound=!save.sound;persist();settings()};$('reset').onclick=()=>{if(confirm('Spielstand wirklich löschen?')){save=structuredClone(defaults);persist();settings()}};$('back').onclick=menu}
+$('pauseBtn').onclick=pause;
+let down=false,downX=0;
+function pointerDown(e){if(mode!=='playing')return;e.preventDefault();down=true;hold=true;pointerAt=performance.now();downX=e.clientX}
+function pointerUp(e){if(!down)return;down=false;hold=false;let elapsed=performance.now()-pointerAt;if(elapsed<190)jump()}
+$('touchLayer').addEventListener('pointerdown',pointerDown);$('touchLayer').addEventListener('pointerup',pointerUp);$('touchLayer').addEventListener('pointercancel',pointerUp);$('touchLayer').addEventListener('pointerleave',pointerUp);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='playing')pause()});
+function frame(t){let dt=Math.min(.05,(t-last)/1000||0);last=t;if(mode==='playing'){accum+=dt;let count=0;while(accum>=STEP&&count<8){sim(STEP);accum-=STEP;count++}if(!ball.grounded&&ball.trail.length<8)ball.trail.push({x:ball.x,y:ball.y})}draw();if(t>toastUntil)$('toast').style.opacity=0;requestAnimationFrame(frame)}
+menu();requestAnimationFrame(frame);
+})();
+</script>
+</body></html>
