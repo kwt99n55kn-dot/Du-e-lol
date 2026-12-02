@@ -36,7 +36,7 @@
  <button id="pauseBtn" aria-label="Pause">Ⅱ</button>
  <div class="hudblock right"><div class="eyebrow">COINS</div><div class="number" id="runCoins">0</div></div>
 </div>
-<div id="combo"></div><div id="toast"></div><div id="bottomHint" class="hidden">ANTIPPEN: SPRUNG&nbsp;&nbsp; · &nbsp;&nbsp;HALTEN: BESCHLEUNIGEN</div>
+<div id="combo"></div><div id="toast"></div><div id="bottomHint" class="hidden">HÜGELKAMM = AUTO-LAUNCH&nbsp;&nbsp; · &nbsp;&nbsp;HALTEN: BESCHLEUNIGEN</div>
 <div id="touchLayer"></div>
 <div id="overlay"><div class="panel" id="panel"></div></div>
 <script>
@@ -55,8 +55,14 @@ const skins=[{name:'DUNE PEARL',color:'#fff1d1',cost:0},{name:'EMBER',color:'#df
 const upgradeInfo={accel:{name:'ACCELERATION',desc:'Schnellerer Geschwindigkeitsaufbau',base:80},speed:{name:'TOP SPEED',desc:'Höhere maximale Geschwindigkeit',base:110},magnet:{name:'COIN PULL',desc:'Größerer Sammelradius',base:95}};
 let ball={x:0,y:0,vx:260,vy:0,r:17,angle:0,grounded:true,prevY:0,trail:[]},terrainSeed=9137,coinCache=new Map(),particles=[],dust=[],gates=[],jumpId=0,lastScoredJump=-1,worldTime=0,difficulty=0;
 function terrain(x){
- const k=1+Math.min(.5,difficulty*.018);
- return H*.715 + Math.sin(x*.0017+terrainSeed)*H*.045*k + Math.sin(x*.00072+2.1)*H*.052*k + Math.sin(x*.0036+1.4)*H*.012 + Math.sin(x*.00031+4)*H*.018;
+ // Breite Dünen mit deutlich steilerer Luv-Seite und weicherem Lee-Auslauf.
+ const k=1+Math.min(.72,difficulty*.022);
+ const a=x*.00112+terrainSeed;
+ return H*.70
+   + Math.sin(a)*H*.082*k
+   + Math.sin(a*1.93+1.15)*H*.027*k
+   + Math.sin(x*.00039+4.1)*H*.022
+   + Math.sin(x*.0031+1.4)*H*.006;
 }
 function slope(x){return (terrain(x+3)-terrain(x-3))/6}
 function hash(n){let x=Math.sin(n*127.1+terrainSeed*311.7)*43758.5453;return x-Math.floor(x)}
@@ -64,34 +70,67 @@ function coinAt(index){if(!coinCache.has(index)){let x=380+index*260+hash(index)
 function sound(type){if(!save.sound)return;try{let AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;let a=sound.ac||(sound.ac=new AC());if(a.state==='suspended')a.resume();let o=a.createOscillator(),g=a.createGain(),now=a.currentTime;let f={jump:360,perfect:760,land:230,coin:980,crash:90,ui:480}[type]||440;o.type=type==='crash'?'sawtooth':'sine';o.frequency.setValueAtTime(f,now);o.frequency.exponentialRampToValueAtTime(Math.max(35,f*.55),now+.13);g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(type==='coin'?.09:.055,now+.012);g.gain.exponentialRampToValueAtTime(.0001,now+.18);o.connect(g);g.connect(a.destination);o.start(now);o.stop(now+.19)}catch(e){}}
 function toast(t){$('toast').textContent=t;$('toast').style.opacity=1;toastUntil=performance.now()+850}
 function setMode(m){mode=m;let playing=m==='playing';$('topbar').classList.toggle('hidden',!playing);$('bottomHint').classList.toggle('hidden',!playing);$('touchLayer').classList.toggle('active',playing);$('combo').textContent=playing&&combo>1?`LANDING COMBO  ×${combo}`:''}
-function initRun(){score=0;runCoins=0;combo=0;worldTime=0;difficulty=0;cam=0;particles=[];dust=[];coinCache.clear();gates=[];jumpId=0;lastScoredJump=-1;terrainSeed=Math.random()*10000;ball={x:0,y:terrain(0)-17,vx:250,vy:0,r:Math.max(14,Math.min(20,W*.043)),angle:0,grounded:true,prevY:0,trail:[]};$('score').textContent='0';$('runCoins').textContent='0';}
+function initRun(){score=0;runCoins=0;combo=0;worldTime=0;difficulty=0;cam=0;particles=[];dust=[];coinCache.clear();gates=[];jumpId=0;lastScoredJump=-1;terrainSeed=Math.random()*10000;let r=Math.max(14,Math.min(20,W*.043));ball={x:0,y:terrain(0)-r,vx:285,vy:0,r,angle:0,grounded:true,prevY:0,trail:[],flightTime:0,lastSlope:slope(0),launches:0};$('score').textContent='0';$('runCoins').textContent='0';}
 function start(){initRun();setMode('playing');$('overlay').classList.add('hidden');sound('ui')}
-function jump(){if(mode!=='playing'||!ball.grounded)return;ball.grounded=false;ball.vy=-Math.max(590, H*.48);ball.vx+=25;jumpId++;ball.trail=[];sound('jump');toast('AIRBORNE');}
+function jump(){if(mode!=='playing'||!ball.grounded)return;ball.grounded=false;ball.vy=-Math.max(520, H*.40);ball.vx+=45;ball.flightTime=0;jumpId++;ball.trail=[];sound('jump');toast('BOOST JUMP');}
 function addBurst(x,y,color,n=9){for(let i=0;i<n;i++){let a=Math.random()*TAU,s=45+Math.random()*180;particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:.35+Math.random()*.4,max:.75,color,r:2+Math.random()*3})}}
-function land(impact,ang){let perfect=impact<390&&ang<.29,normal=impact<930&&ang<.72;if(!normal){crash();return}if(perfect){combo++;ball.vx=Math.min(maxSpeed(),ball.vx*1.075+18);addBurst(ball.x,ball.y+ball.r,'#fff0c1',15);toast(combo>1?`PERFECT  ×${combo}`:'PERFECT LANDING');sound('perfect')}else{combo=0;ball.vx*=.91;addBurst(ball.x,ball.y+ball.r,'#e7b77b',7);toast('SAFE LANDING');sound('land')}}
+function land(impact,ang){
+ let perfect=impact<520&&ang<.38,normal=impact<1120&&ang<.92;
+ if(!normal){crash();return}
+ ball.flightTime=0;
+ // Jeder überlebte Hügelkontakt speichert Energie für den nächsten Absprung.
+ if(perfect){combo++;ball.vx=Math.min(maxSpeed(),ball.vx*1.24+62);addBurst(ball.x,ball.y+ball.r,'#fff0c1',20);toast(combo>1?`PERFECT LANDING  ×${combo}`:'HILL BOOST!');sound('perfect')}
+ else{combo=0;ball.vx=Math.min(maxSpeed(),ball.vx*1.13+34);addBurst(ball.x,ball.y+ball.r,'#e7b77b',12);toast('LANDING BOOST');sound('land')}
+}
 function maxSpeed(){return 660+save.upgrades.speed*42}
 function crash(){if(mode!=='playing')return;hold=false;setMode('over');shake=13;addBurst(ball.x,ball.y,'#6b4530',24);sound('crash');save.coins+=runCoins;if(score>save.best)save.best=score;persist();renderGameOver()}
 function sim(dt){
- if(mode!=='playing')return;worldTime+=dt;difficulty=Math.min(24,score*.035+worldTime*.018);
- const acc=(hold?720+save.upgrades.accel*115:0);ball.vx+=acc*dt;
- // Gravity along the dune gives the ball its rolling, momentum-based feel.
- if(ball.grounded){let sl=slope(ball.x);ball.vx+=Math.sin(Math.atan(sl))*980*dt;ball.vx*=Math.pow(.997,dt*60)}
- else{ball.vx*=Math.pow(.999,dt*60);ball.vy+=1480*dt;if(hold)ball.vy+=440*dt;}
- ball.vx=Math.max(150,Math.min(maxSpeed(),ball.vx));
- ball.prevY=ball.y;ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;ball.angle+=ball.vx*dt/ball.r;
+ if(mode!=='playing')return;
+ worldTime+=dt;difficulty=Math.min(24,score*.035+worldTime*.018);
+ const acc=(hold?820+save.upgrades.accel*125:0);ball.vx+=acc*dt;
+ const wasGrounded=ball.grounded;
+ const oldSlope=slope(ball.x);
+ if(wasGrounded){
+   // Gravitation beschleunigt den Ball hangabwärts; der Hang formt die Geschwindigkeit.
+   ball.vx+=Math.sin(Math.atan(oldSlope))*1180*dt;
+   ball.vx*=Math.pow(.998,dt*60);
+ }else{
+   ball.vy+=1450*dt;
+   if(hold)ball.vy+=360*dt;
+   ball.flightTime+=dt;
+ }
+ ball.vx=Math.max(175,Math.min(maxSpeed(),ball.vx));
+ ball.prevY=ball.y;
+ ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;ball.angle+=ball.vx*dt/ball.r;
+ const nowSlope=slope(ball.x);
+ // Automatischer Dune-Absprung: der Ball fährt eine steile Flanke hinauf und
+ // löst sich am Kamm, sobald der Hang unter ihm nach außen abfällt.
+ if(wasGrounded && oldSlope<-.24 && nowSlope>-.015 && nowSlope>oldSlope+.17){
+   ball.grounded=false;
+   ball.vy=-Math.max(560,Math.min(1120,390+ball.vx*.72));
+   ball.flightTime=0;ball.launches++;jumpId++;ball.trail=[];
+   addBurst(ball.x,terrain(ball.x),'#fff0c1',10);sound('jump');toast('DUNE LAUNCH!');
+ }
  let gy=terrain(ball.x)-ball.r;
- if(ball.y>=gy&&ball.vy>=0){let impact=ball.vy;if(!ball.grounded){ball.y=gy;ball.grounded=true;land(impact,Math.abs(Math.atan(slope(ball.x))))}else{ball.y=gy;ball.vy=0}}
- else ball.grounded=false;
- // A jump scores once when the ball rises through the horizontal score plane.
+ if(ball.y>=gy && ball.vy>=0){
+   let impact=ball.vy;
+   if(!ball.grounded){ball.y=gy;ball.grounded=true;land(impact,Math.abs(Math.atan(nowSlope)))}
+   else{ball.y=gy;ball.vy=0}
+ }else if(!wasGrounded || ball.y<gy){ball.grounded=false}
+ // Wer den nächsten Dünenkörper verfehlt oder zu lange in der Luft bleibt, stürzt ab.
+ if(!ball.grounded && ball.flightTime>2.65){toast('MISSED THE DUNE');crash();return}
+ // Ein Sprung kann die Score-Ebene nur einmal beim Aufsteigen kreuzen.
  const line=H*.535;
- if(!ball.grounded&&lastScoredJump!==jumpId&&ball.prevY>line&&ball.y<=line){score+=1+Math.min(4,Math.floor(combo/3));lastScoredJump=jumpId;$('score').textContent=score;toast('SCORE  +'+(1+Math.min(4,Math.floor(combo/3))))}
+ if(!ball.grounded&&lastScoredJump!==jumpId&&ball.prevY>line&&ball.y<=line){
+   score+=1+Math.min(4,Math.floor(combo/3));lastScoredJump=jumpId;$('score').textContent=score;
+ }
  const idx0=Math.max(0,Math.floor((ball.x-500)/260)-1),idx1=Math.floor((ball.x+W+700)/260);
  for(let i=idx0;i<=idx1;i++){let c=coinAt(i);if(!c.taken){let rad=ball.r+12+save.upgrades.magnet*5;if(Math.hypot(c.x-ball.x,c.y-ball.y)<rad){c.taken=true;runCoins++;$('runCoins').textContent=runCoins;addBurst(c.x,c.y,'#ffe29a',10);sound('coin')}}}
  for(let i=particles.length-1;i>=0;i--){let p=particles[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=450*dt;p.life-=dt;if(p.life<=0)particles.splice(i,1)}
  if(Math.random()<.28&&ball.grounded)dust.push({x:ball.x-ball.r,y:ball.y+ball.r,vx:-ball.vx*.12-Math.random()*30,vy:-20-Math.random()*30,life:.35,r:2+Math.random()*3});
  for(let i=dust.length-1;i>=0;i--){let p=dust[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;if(p.life<=0)dust.splice(i,1)}
  cam+=(ball.x-W*.28-cam)*(1-Math.exp(-5.5*dt));if(shake>0)shake*=.88;
- $('combo').textContent=combo>1?`LANDING COMBO  ×${combo}`:'';
+ $('combo').textContent=combo>1?`HILL COMBO  ×${combo}`:'';
 }
 function draw(){
  let sx=(Math.random()-.5)*shake,sy=(Math.random()-.5)*shake;ctx.save();ctx.translate(sx,sy);
@@ -119,8 +158,8 @@ function draw(){
  if(mode==='playing'){ball.trail.push({x:ball.x,y:ball.y});if(ball.trail.length>8)ball.trail.shift()}
 }
 function panel(html){$('panel').innerHTML=html;$('overlay').classList.remove('hidden')}
-function menu(){setMode('menu');panel(`<div class="logo">DUNE</div><div class="sub">PHYSICS ARCADE</div><p class="desc">Rolle über endlose Dünen. Lies das Gelände, kontrolliere deinen Flug und lande sauber.</p><div class="stats"><div><strong>${save.best}</strong><span>BEST SCORE</span></div><div><strong>${save.coins}</strong><span>COINS</span></div></div><button class="btn" id="play">START RUN</button><div class="row"><button class="btn secondary" id="shop">SHOP</button><button class="btn secondary" id="settings">SETTINGS</button></div><p class="desc" style="font-size:10px;margin-bottom:0">ANTIPPEN = SPRUNG · GEDRÜCKT HALTEN = BESCHLEUNIGEN</p>`);$('play').onclick=start;$('shop').onclick=shop;$('settings').onclick=settings}
-function renderGameOver(){panel(`<div class="sub">RUN COMPLETE</div><div class="logo" style="font-size:46px;letter-spacing:4px">WIPEOUT</div><p class="desc">Die Landung war zu hart. Analysiere den Hang und versuche es erneut.</p><div class="stats"><div><strong>${score}</strong><span>SCORE</span></div><div><strong>${runCoins}</strong><span>COINS</span></div><div><strong>${save.best}</strong><span>BEST</span></div></div><button class="btn" id="again">RETRY</button><button class="btn secondary" id="home">MAIN MENU</button>`);$('again').onclick=start;$('home').onclick=menu}
+function menu(){setMode('menu');panel(`<div class="logo">DUNE</div><div class="sub">PHYSICS ARCADE</div><p class="desc">Rolle steile Dünen hinauf. Am Kamm wirst du automatisch in die Luft geschleudert. Triff den nächsten Hang – jede saubere Landung lädt deinen nächsten Flug auf.</p><div class="stats"><div><strong>${save.best}</strong><span>BEST SCORE</span></div><div><strong>${save.coins}</strong><span>COINS</span></div></div><button class="btn" id="play">START RUN</button><div class="row"><button class="btn secondary" id="shop">SHOP</button><button class="btn secondary" id="settings">SETTINGS</button></div><p class="desc" style="font-size:10px;margin-bottom:0">HÜGELKAMM = AUTO-LAUNCH · ANTIPPEN = NOT-BOOST · HALTEN = BESCHLEUNIGEN</p>`);$('play').onclick=start;$('shop').onclick=shop;$('settings').onclick=settings}
+function renderGameOver(){panel(`<div class="sub">RUN COMPLETE</div><div class="logo" style="font-size:46px;letter-spacing:4px">WIPEOUT</div><p class="desc">Du hast den nächsten Dünenhang verfehlt oder bist zu hart gelandet. Nimm mehr Tempo auf und triff die Landefläche.</p><div class="stats"><div><strong>${score}</strong><span>SCORE</span></div><div><strong>${runCoins}</strong><span>COINS</span></div><div><strong>${save.best}</strong><span>BEST</span></div></div><button class="btn" id="again">RETRY</button><button class="btn secondary" id="home">MAIN MENU</button>`);$('again').onclick=start;$('home').onclick=menu}
 function pause(){if(mode!=='playing')return;hold=false;setMode('paused');panel(`<div class="logo" style="font-size:42px">PAUSED</div><p class="desc">Dein Lauf ist angehalten.</p><button class="btn" id="resume">RESUME</button><button class="btn secondary" id="restart">RESTART</button><button class="btn ghost" id="home">MAIN MENU</button>`);$('resume').onclick=()=>{setMode('playing');$('overlay').classList.add('hidden')};$('restart').onclick=start;$('home').onclick=menu}
 function shop(){setMode('shop');let skinHTML=skins.map((s,i)=>{let own=save.skins.includes(i),selected=save.skin===i;return `<div class="item"><div><strong>${s.name}</strong><small>${own?(selected?'AUSGERÜSTET':'FREIGESCHALTET'):'BALL SKIN'}</small></div><button data-skin="${i}" ${selected?'disabled':''}>${selected?'ACTIVE':own?'SELECT':s.cost+' COINS'}</button></div>`}).join('');let upHTML=Object.entries(upgradeInfo).map(([k,v])=>{let lvl=save.upgrades[k],cost=v.base*(lvl+1);return `<div class="item"><div><strong>${v.name} · LV ${lvl}/5</strong><small>${v.desc}</small></div><button data-up="${k}" ${lvl>=5||save.coins<cost?'disabled':''}>${lvl>=5?'MAX':cost+' COINS'}</button></div>`}).join('');panel(`<div class="logo" style="font-size:42px;letter-spacing:5px">GARAGE</div><div class="stats"><div><strong>${save.coins}</strong><span>COINS</span></div></div><div class="sectionTitle">BALL SKINS</div>${skinHTML}<div class="sectionTitle">UPGRADES</div>${upHTML}<button class="btn secondary" id="back">BACK</button>`);document.querySelectorAll('[data-skin]').forEach(b=>b.onclick=()=>{let i=+b.dataset.skin;if(save.skins.includes(i))save.skin=i;else if(save.coins>=skins[i].cost){save.coins-=skins[i].cost;save.skins.push(i);save.skin=i}persist();shop()});document.querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>{let k=b.dataset.up,l=save.upgrades[k],cost=upgradeInfo[k].base*(l+1);if(l<5&&save.coins>=cost){save.coins-=cost;save.upgrades[k]++;persist();shop()}});$('back').onclick=menu}
 function settings(){setMode('settings');panel(`<div class="logo" style="font-size:42px">SETTINGS</div><p class="desc">Audio und lokaler Spielstand.</p><button class="btn secondary" id="sound">${save.sound?'SOUND: ON':'SOUND: OFF'}</button><button class="btn ghost" id="reset">RESET SAVE DATA</button><button class="btn" id="back">BACK</button>`);$('sound').onclick=()=>{save.sound=!save.sound;persist();settings()};$('reset').onclick=()=>{if(confirm('Spielstand wirklich löschen?')){save=structuredClone(defaults);persist();settings()}};$('back').onclick=menu}
